@@ -197,8 +197,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: maven
-          cache-dependency-path: pulsar-orders/producer-java/pom.xml
+      # setup-java's pom-hash key never refreshes on a hit, so plugins a newer runner Maven defaults to
+      # (maven-resources-plugin 3.4.0 on 2026-12-01) came from Central every night and hit 429. Save every
+      # run and restore the newest by prefix, as the r1/otel jobs do.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-pulsar-${{ github.run_id }}
+          restore-keys: m2-pulsar-
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "8.0.x"
@@ -257,8 +263,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: maven
-          cache-dependency-path: kafka-orders/producer-java/pom.xml
+      # Refreshing ~/.m2 cache: see the pulsar job.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-kafka-${{ github.run_id }}
+          restore-keys: m2-kafka-
       - uses: actions/setup-go@v7
         with:
           go-version: "1.26"
@@ -300,8 +310,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: maven
-          cache-dependency-path: artemis-orders/producer-java/pom.xml
+      # Refreshing ~/.m2 cache: see the pulsar job.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-artemis-${{ github.run_id }}
+          restore-keys: m2-artemis-
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"

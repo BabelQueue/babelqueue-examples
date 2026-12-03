@@ -1,5 +1,6 @@
 # RabbitMQ — the broker for the demo. AMQP 0-9-1 on 5672, the management UI on 15672
-# (guest/guest at http://localhost:15672). The healthcheck waits until the node answers a ping.
+# (guest/guest at http://localhost:15672). The healthcheck waits until the AMQP listener accepts TCP
+# connections — a bare `ping` passes while 5672 still resets clients (nightly otel failure, 2026-11-29).
 services:
   rabbitmq:
     image: rabbitmq:3-management
@@ -7,7 +8,7 @@ services:
       - "5672:5672"
       - "15672:15672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 5s
-      timeout: 5s
+      timeout: 10s
       retries: 12
