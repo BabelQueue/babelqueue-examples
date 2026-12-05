@@ -7,9 +7,7 @@ publish = false
 description = "BabelQueue Redis demo consumer in Rust: reads what a PHP producer wrote on the Laravel zset layout."
 
 [dependencies]
-# Pinned to a commit of the public repo until 0.1.0 is on crates.io; after the release these two
-# lines become `babelqueue = "0.1"` and `babelqueue-redis = "0.1"` (see README.md).
-babelqueue = { git = "https://github.com/BabelQueue/babelqueue-rust", rev = "f7477aaacc36822b583dd7b1792da1a5eb651f1d" }
-babelqueue-redis = { git = "https://github.com/BabelQueue/babelqueue-rust", rev = "f7477aaacc36822b583dd7b1792da1a5eb651f1d" }
+babelqueue = "0.1"
+babelqueue-redis = "0.1"
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["macros", "rt-multi-thread", "time"] }

@@ -95,8 +95,7 @@ jobs:
   # RedisTransport::LARAVEL_KEY_PREFIX, which is the layout babelqueue-rust reads by default. It has no
   # cell in interop-results.json (scripts/interop-merge.sh is unchanged, and a second `redis` record
   # would collide with result-redis); the publish job fails the run when it fails. The Rust consumer
-  # builds babelqueue-rust from the commit pinned in redis-orders/consumer-rust/Cargo.toml (crates.io
-  # once 0.1.0 is released).
+  # uses the babelqueue / babelqueue-redis 0.1 crates from crates.io (redis-orders/consumer-rust/Cargo.toml).
   redis-php-rust:
     name: redis (php laravel layout -> rust)
     runs-on: ubuntu-latest

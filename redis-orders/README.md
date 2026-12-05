@@ -122,18 +122,18 @@ Expected consumer output — a Rust program reading messages a PHP SDK wrote, wi
 [rust] processed 3 message(s) — same envelope, different language.
 ```
 
-`consumer-rust` builds the two crates from a pinned commit of the public `babelqueue-rust`
-repository (`Cargo.toml`), so it needs nothing but network access. To build against a local
-checkout instead, point cargo at it without editing the manifest:
+`consumer-rust` uses the published `babelqueue` and `babelqueue-redis` 0.1 crates from crates.io
+(`Cargo.toml`), so it needs nothing but network access. To build against a local checkout of
+[`babelqueue-rust`](https://github.com/BabelQueue/babelqueue-rust) instead, patch crates.io without
+editing the manifest:
 
 ```bash
 cargo run --release \
-  --config 'patch."https://github.com/BabelQueue/babelqueue-rust".babelqueue.path="../../../babelqueue-rust/crates/babelqueue"' \
-  --config 'patch."https://github.com/BabelQueue/babelqueue-rust".babelqueue-redis.path="../../../babelqueue-rust/crates/babelqueue-redis"'
+  --config 'patch.crates-io.babelqueue.path="../../../babelqueue-rust/crates/babelqueue"' \
+  --config 'patch.crates-io.babelqueue-redis.path="../../../babelqueue-rust/crates/babelqueue-redis"'
 ```
 
-Once `babelqueue` and `babelqueue-redis` 0.1.0 are on crates.io, the two git dependencies become
-`babelqueue = "0.1"` and `babelqueue-redis = "0.1"`. The nightly interop workflow runs this pair
+The nightly interop workflow runs this pair
 as the `redis (php laravel layout -> rust)` job.
 
 ## Swap the ends
