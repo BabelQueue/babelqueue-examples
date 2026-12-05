@@ -2,4 +2,5 @@ services:
   redis:
     image: redis:7
     ports:
-      - "6379:6379"
+      # REDIS_PORT moves the host port when 6379 is taken (the examples then need BROKER_URL).
+      - "${REDIS_PORT:-6379}:6379"
