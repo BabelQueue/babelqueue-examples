@@ -102,7 +102,7 @@ helpers are in `scripts/lib/interop-common.sh`.
 `pulsar-exhaustion.sh` pins SDK releases that carry the ADR-0036 and ADR-0037 behaviour
 (`com.babelqueue:babelqueue-pulsar` 1.3.0 in `pulsar-orders/interop/java/pom.xml` and
 `@babelqueue/pulsar` ^1.4.0 in `pulsar-orders/interop/node/package.json`; the Go probe only
-produces and reads, so it uses the published Go modules `babelqueue-go` v1.18.0 and `pulsar` v1.4.0).
+produces and reads, so it uses the published Go modules `babelqueue-go` v1.23.0 and `pulsar` v1.4.0).
 Without `BQ_SDK_ROOT` it runs against those published packages, as the nightly job does.
 `PULSAR_CONSUMERS="java"` or
 `"node"` limits it to one consumer language, and `PULSAR_NO_COMPOSE=1` uses a broker you already run

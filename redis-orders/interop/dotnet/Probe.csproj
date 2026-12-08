@@ -18,7 +18,7 @@
 
   <ItemGroup Condition="'$(BqSdkRoot)' == ''">
     <PackageReference Include="BabelQueue.Core" Version="1.15.0" />
-    <PackageReference Include="BabelQueue.Redis" Version="1.4.1" />
+    <PackageReference Include="BabelQueue.Redis" Version="1.6.0" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(BqSdkRoot)' != ''">

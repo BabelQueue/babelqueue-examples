@@ -15,8 +15,8 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(BqSdkRoot)' == ''">
-    <PackageReference Include="BabelQueue.Core" Version="1.14.0" />
-    <PackageReference Include="BabelQueue.Pulsar" Version="1.4.0" />
+    <PackageReference Include="BabelQueue.Core" Version="1.15.0" />
+    <PackageReference Include="BabelQueue.Pulsar" Version="1.6.0" />
   </ItemGroup>
 
   <!-- BqPulsarProject: the transport project to build against the in-repo core. The transport's own

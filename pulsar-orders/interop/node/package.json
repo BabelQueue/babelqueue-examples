@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Node probe for the BabelQueue Pulsar exhaustion scenarios (ADR-0036).",
   "dependencies": {
-    "@babelqueue/core": "^1.13.0",
+    "@babelqueue/core": "^1.16.0",
     "@babelqueue/pulsar": "^1.4.0",
     "pulsar-client": "^1.12.0"
   },

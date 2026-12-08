@@ -7,7 +7,7 @@ publish = false
 description = "BabelQueue Redis demo consumer in Rust: reads what a PHP producer wrote on the Laravel zset layout."
 
 [dependencies]
-babelqueue = "0.1"
-babelqueue-redis = "0.1"
+babelqueue = "0.2"
+babelqueue-redis = "0.2"
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["macros", "rt-multi-thread", "time"] }

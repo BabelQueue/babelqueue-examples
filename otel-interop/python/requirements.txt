@@ -2,6 +2,6 @@
 # which the pin below targets; with BQ_SDK_ROOT, scripts/otel-verify.sh runs the probes against the
 # in-repo sources instead. scripts/otel-verify.sh adds the broker extra
 # (redis, amqp, sqs, azureservicebus or artemis) itself.
-babelqueue[otel]>=1.25.0
+babelqueue[otel]>=1.28.0
 opentelemetry-sdk>=1.30.0
 azure-servicebus>=7.12.0
