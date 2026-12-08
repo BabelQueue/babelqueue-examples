@@ -13,12 +13,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AWSSDK.SQS" Version="4.0.100.15" />
+    <PackageReference Include="AWSSDK.SQS" Version="4.0.100.24" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(BqSdkRoot)' == ''">
-    <PackageReference Include="BabelQueue.Core" Version="1.13.0" />
-    <PackageReference Include="BabelQueue.Sqs" Version="1.4.0" />
+    <PackageReference Include="BabelQueue.Core" Version="1.15.0" />
+    <PackageReference Include="BabelQueue.Sqs" Version="1.8.0" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(BqSdkRoot)' != ''">

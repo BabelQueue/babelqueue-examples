@@ -30,9 +30,9 @@ dependencies = [
 
 [[package]]
 name = "babelqueue"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e01ab3322915f7cb7ae034f8f19c06bc12ba523c4473fab9f8267fe4c1a4b83"
+checksum = "55affb977ee4a2ef0a19ff51e952a2f2a82e6e33661439c68ffa10de43cbca30"
 dependencies = [
  "getrandom",
  "serde",
@@ -41,9 +41,9 @@ dependencies = [
 
 [[package]]
 name = "babelqueue-redis"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e780c4fae8beb59004e6de0b3d1448d4dda2dab24862e5631067068bd74285dc"
+checksum = "a88ed6299a3bed1159e8252a18047c725bf1b04909d76c50d2705f2ef4e2179b"
 dependencies = [
  "babelqueue",
  "getrandom",

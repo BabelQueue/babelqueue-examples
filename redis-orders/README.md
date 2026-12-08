@@ -122,7 +122,7 @@ Expected consumer output — a Rust program reading messages a PHP SDK wrote, wi
 [rust] processed 3 message(s) — same envelope, different language.
 ```
 
-`consumer-rust` uses the published `babelqueue` and `babelqueue-redis` 0.1 crates from crates.io
+`consumer-rust` uses the published `babelqueue` and `babelqueue-redis` 0.2 crates from crates.io
 (`Cargo.toml`), so it needs nothing but network access. To build against a local checkout of
 [`babelqueue-rust`](https://github.com/BabelQueue/babelqueue-rust) instead, patch crates.io without
 editing the manifest:

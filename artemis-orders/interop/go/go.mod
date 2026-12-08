@@ -4,5 +4,5 @@ go 1.25
 
 require (
 	github.com/Azure/go-amqp v1.7.0
-	github.com/babelqueue/babelqueue-go v1.18.0
+	github.com/babelqueue/babelqueue-go v1.23.0
 )

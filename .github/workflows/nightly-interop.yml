@@ -7,9 +7,9 @@
 # legacy late ack, Laravel shared queue, Kafka cross-language retry) and the post-R1 Pulsar
 # exhaustion scenario (Go producer, Java and Node consumers, ADR-0036); see README.md.
 # The ADR-0037 scenarios (version gate on Pulsar and Artemis, poison on Artemis and SQS) are matrix entries with
-# `published: "1"`: they run against the ADR-0037 releases pinned in the probe manifests (babelqueue-pulsar 1.3.0,
-# babelqueue-artemis 1.1.0, babelqueue-sqs 1.4.0, BabelQueue.Artemis 1.2.0, BabelQueue.Sqs 1.4.0, @babelqueue/pulsar 1.4.0,
-# @babelqueue/artemis 1.3.0, @babelqueue/sqs 1.4.0) and fail the job like any other scenario.
+# `published: "1"`: they run against the ADR-0037 behaviour in the releases pinned in the probe manifests
+# (babelqueue-pulsar 1.3.0, babelqueue-artemis 1.3.0, babelqueue-sqs 1.6.0, BabelQueue.Artemis 1.6.0, BabelQueue.Sqs 1.8.0,
+# @babelqueue/pulsar 1.4.0, @babelqueue/artemis 1.6.0, @babelqueue/sqs 1.7.0) and fail the job like any other scenario.
 # The `otel` matrix (R1-otel Faz 13) adds the cross-hop OpenTelemetry check for the same 7 brokers: a producer
 # in one SDK and a consumer in another write their spans to files (otel-interop/), and scripts/otel-verify.sh
 # asserts that each consumer span is the child of the producer span of the same message (the W3C traceparent
@@ -20,7 +20,7 @@
 # interop-results.json. The probes install the SDK releases pinned in otel-interop/'s manifests. The span shape,
 # `system` and the transports' traceparent wiring exist only from the R1-otel releases (Go v1.19.0 / otel v0.4.0,
 # PyPI 1.25.0, npm core 1.14.0, Maven core 1.15.0, NuGet Core 1.14.0 and their transports), which the pins
-# now target. scripts/otel-verify.sh with BQ_SDK_ROOT still runs the same check against in-repo SDK sources.
+# now target (currently PyPI 1.28.0, Go core v1.23.0, npm core 1.16.0, Maven core 1.17.0 and the X-29/X-30 transports). scripts/otel-verify.sh with BQ_SDK_ROOT still runs the same check against in-repo SDK sources.
 name: nightly-interop
 
 on:
@@ -95,7 +95,7 @@ jobs:
   # RedisTransport::LARAVEL_KEY_PREFIX, which is the layout babelqueue-rust reads by default. It has no
   # cell in interop-results.json (scripts/interop-merge.sh is unchanged, and a second `redis` record
   # would collide with result-redis); the publish job fails the run when it fails. The Rust consumer
-  # uses the babelqueue / babelqueue-redis 0.1 crates from crates.io (redis-orders/consumer-rust/Cargo.toml).
+  # uses the babelqueue / babelqueue-redis 0.2 crates from crates.io (redis-orders/consumer-rust/Cargo.toml).
   redis-php-rust:
     name: redis (php laravel layout -> rust)
     runs-on: ubuntu-latest
@@ -490,9 +490,9 @@ jobs:
   # R1 scenarios (Faz 10): Redis delay / kill -9 recovery / late ack / Laravel shared queue and the
   # Kafka cross-language retry, plus the post-R1 Pulsar exhaustion scenario (pulsar-exhaustion: a Go
   # producer and DLQ reader, Java and Node consumers whose handler always throws). They run against
-  # the published SDK versions pinned in each probe's manifest (ADR-0037: babelqueue 1.24.0, babelqueue-pulsar
-  # 1.3.0, @babelqueue/pulsar 1.4.0, @babelqueue/redis 1.4.0, Go core v1.18.0 with redis and pulsar v1.4.0,
-  # babelqueue/laravel 1.10.0, plus the artemis and sqs pins above); a probe pin that is not on its registry turns the job red. They are not part of the 7-broker
+  # the published SDK versions pinned in each probe's manifest (babelqueue 1.28.0, babelqueue-pulsar
+  # 1.3.0, @babelqueue/pulsar 1.4.0, @babelqueue/redis 1.9.0, Go core v1.23.0 with redis v1.7.0 and pulsar v1.4.0,
+  # babelqueue/laravel 1.12.0, plus the artemis and sqs pins above); a probe pin that is not on its registry turns the job red. They are not part of the 7-broker
   # interop-results.json (scripts/interop-merge.sh is unchanged); the publish job fails the run when
   # any of them fails.
   r1-scenarios:

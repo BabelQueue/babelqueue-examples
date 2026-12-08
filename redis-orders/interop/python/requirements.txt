@@ -1,1 +1,1 @@
-babelqueue[redis]>=1.27.0
+babelqueue[redis]>=1.28.0

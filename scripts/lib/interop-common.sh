@@ -41,16 +41,16 @@ COMPOSE_STARTED=() # "down:<file>" / "stop:<file>" for compose projects this run
 
 BQ_SDK_ROOT="${BQ_SDK_ROOT:-}"
 # Published defaults (overridable). In local mode the in-repo versions are read from the manifests.
-JAVA_CORE_VERSION="${BQ_JAVA_CORE_VERSION:-1.13.0}"
-JAVA_REDIS_VERSION="${BQ_JAVA_REDIS_VERSION:-1.2.0}"
+JAVA_CORE_VERSION="${BQ_JAVA_CORE_VERSION:-1.17.0}"
+JAVA_REDIS_VERSION="${BQ_JAVA_REDIS_VERSION:-1.5.0}"
 # babelqueue-pulsar 1.2.0 is the first release with the bounded redelivery of ADR-0036; 1.3.0 adds the ADR-0037 version gate. The Node probe
 # pins @babelqueue/pulsar in pulsar-orders/interop/node/package.json the same way; the Go probe only
 # produces and reads, so it uses the published Go modules.
 JAVA_PULSAR_VERSION="${BQ_JAVA_PULSAR_VERSION:-1.3.0}"
-# The ADR-0037 scenarios need the ADR-0037 releases: babelqueue-artemis 1.1.0 and babelqueue-sqs 1.4.0 (and
+# The ADR-0037 scenarios need at least the ADR-0037 releases (babelqueue-artemis 1.1.0 and babelqueue-sqs 1.4.0, and
 # babelqueue-pulsar 1.3.0 above); the manifests pin them, so the scenarios also run without BQ_SDK_ROOT.
-JAVA_ARTEMIS_VERSION="${BQ_JAVA_ARTEMIS_VERSION:-1.1.0}"
-JAVA_SQS_VERSION="${BQ_JAVA_SQS_VERSION:-1.4.0}"
+JAVA_ARTEMIS_VERSION="${BQ_JAVA_ARTEMIS_VERSION:-1.3.0}"
+JAVA_SQS_VERSION="${BQ_JAVA_SQS_VERSION:-1.6.0}"
 
 export REDIS_URL="${REDIS_URL:-redis://localhost:6379/0}"
 
@@ -168,7 +168,7 @@ build_python() {
   if [ -n "$BQ_SDK_ROOT" ]; then
     "$WORK/venv/bin/pip" install --quiet -e "$BQ_SDK_ROOT/babelqueue-python[redis,kafka]"
   else
-    "$WORK/venv/bin/pip" install --quiet -r "$PROBE_SRC/python/requirements.txt" "babelqueue[kafka]>=1.23.0"
+    "$WORK/venv/bin/pip" install --quiet -r "$PROBE_SRC/python/requirements.txt" "babelqueue[kafka]>=1.28.0"
   fi
 }
 
@@ -200,7 +200,7 @@ build_java() {
 build_kafka_java() {
   need mvn
   need java
-  local core="$JAVA_CORE_VERSION" kafka="${BQ_JAVA_KAFKA_VERSION:-1.3.0}"
+  local core="$JAVA_CORE_VERSION" kafka="${BQ_JAVA_KAFKA_VERSION:-1.6.0}"
   if [ -n "$BQ_SDK_ROOT" ]; then
     mvn -q -B -f "$BQ_SDK_ROOT/babelqueue-java/pom.xml" install -DskipTests -Djacoco.skip=true
     mvn -q -B -f "$BQ_SDK_ROOT/babelqueue-java-kafka/pom.xml" install -DskipTests -Djacoco.skip=true
