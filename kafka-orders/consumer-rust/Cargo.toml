@@ -1,0 +1,17 @@
+[package]
+name = "consumer-rust"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+description = "BabelQueue Kafka demo consumer in Rust: reads what a Java or PHP producer wrote on the orders topic."
+
+# TEMPORARY (X-29 follow-up): babelqueue-kafka 0.1.0 and babelqueue 0.3.0 are not on crates.io yet,
+# so they resolve from a sibling checkout of babelqueue-rust (branch plan/x29-followup). The release
+# step swaps these two lines for `babelqueue = "0.3"` and `babelqueue-kafka = "0.1"`, then regenerates
+# Cargo.lock (the nightly job builds with `--locked`).
+[dependencies]
+babelqueue = { path = "../../../babelqueue-rust/crates/babelqueue" }
+babelqueue-kafka = { path = "../../../babelqueue-rust/crates/babelqueue-kafka" }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["macros", "rt-multi-thread", "time"] }

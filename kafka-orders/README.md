@@ -1,7 +1,7 @@
-# Kafka orders — Java · PHP produce, Go · PHP consume
+# Kafka orders — Java · PHP produce, Go · PHP · Rust consume
 
 A **Java** producer *or* a **PHP** producer publishes canonical BabelQueue envelopes to an
-Apache Kafka topic; a **Go** service *or* a **PHP** service reads the *same* topic and routes by
+Apache Kafka topic; a **Go**, **PHP** *or* **Rust** service reads the *same* topic and routes by
 URN. Same wire envelope, different languages, one broker — no PHP `serialize()`, no
 language-specific format. A consumer never knows which language wrote the record; it only sees the
 canonical envelope and `meta.lang`. PHP reaches Kafka — both **produce and consume** — over
@@ -45,6 +45,10 @@ cd consumer-go && go run .
 
 # …or PHP over ext-rdkafka, process-then-commit   (needs babelqueue/php-sdk ^1.6 + the ext-rdkafka extension)
 cd consumer-php && composer install && php consume.php
+
+# …or Rust over rdkafka, process-then-commit   (needs Rust 1.88+, a C/C++ compiler + make, and a
+# babelqueue-rust checkout, see below; KAFKA_BROKERS is required, there is no default)
+cd consumer-rust && KAFKA_BROKERS=localhost:9092 cargo run --release
 ```
 
 The Go consumer (a new group reads from the earliest offset) prints each order as it routes
@@ -61,8 +65,35 @@ Java — proven live over Redpanda:
 (Run `producer-java` instead and the same consumer prints `from lang=java` — the consumer
 code is identical; only `meta.lang` differs.)
 
-`KAFKA_BROKERS` (both sides, default `localhost:9092`) and `CONSUME_SECONDS` (consumer,
-default `20`) are configurable via env vars.
+`KAFKA_BROKERS` (both sides, default `localhost:9092`; the Rust consumer has **no** default and
+refuses to start without it) and `CONSUME_SECONDS` (consumer, default `20`) are configurable via
+env vars.
+
+## Java · PHP produce → Rust consumes
+
+The **Rust** SDK ([`babelqueue-rust`](https://github.com/BabelQueue/babelqueue-rust),
+`babelqueue-kafka`, on [`rdkafka`](https://crates.io/crates/rdkafka) / librdkafka — the same engine
+as the Python, .NET and PHP SDKs) joins the group `orders-workers`, routes by URN and commits the
+offset after each handler. It stops after `CONSUME_MESSAGES` (default `4`) records or
+`CONSUME_SECONDS`, whichever comes first. Producing from **Java**, it prints:
+
+```
+[rust] consuming from 'orders' for up to 20s (group 'orders-workers')...
+[rust] orders:created  order_id=1001  amount=19.99  from lang=java  trace=65bfc600-…  attempts=0
+[rust] orders:created  order_id=1002  amount=39.98  from lang=java  trace=e03058c1-…  attempts=0
+[rust] orders:created  order_id=1003  amount=59.97  from lang=java  trace=4548127a-…  attempts=0
+[rust] orders:shipped  order_id=1002  carrier=DHL  from lang=java
+[rust] done — handled 4 record(s).
+```
+
+A second run of the same group handles `0` records and `rpk group describe orders-workers` shows
+`TOTAL-LAG 0`: the offsets were committed. (Run `producer-php` instead and the same consumer
+prints `from lang=php`; only `meta.lang` differs.)
+
+**Temporary dependency.** `babelqueue-kafka` 0.1 and `babelqueue` 0.3 are not on crates.io yet, so
+`consumer-rust/Cargo.toml` points at a sibling checkout (`../../../babelqueue-rust`, branch
+`plan/x29-followup`). The release step replaces those path dependencies with the crates.io
+versions. The nightly interop workflow runs this pair as the `kafka (java -> rust)` job.
 
 ## What this proves
 
@@ -75,8 +106,11 @@ default `20`) are configurable via env vars.
 - **Trace propagation.** Each record's `trace_id` survives the hop unchanged.
 - **`attempts` from the authoritative header.** A first delivery reads `attempts = 0` from
   `bq-attempts` (Kafka has no native delivery count; the header is the home).
-- **Process-then-commit.** The Go consumer commits the offset only after the handler returns
-  (at-least-once).
+- **Process-then-commit.** The Go and Rust consumers commit the offset only after the handler
+  returns (at-least-once).
+- **Rust reads it too.** `babelqueue-kafka`'s `KafkaTransport` reads the **Java**-produced
+  records unchanged (`from lang=java`, `attempts` from `bq-attempts`) and leaves the group with
+  no lag.
 - **PHP consumes too — produce *and* consume over `ext-rdkafka`.** PHP's `KafkaConsumer` reads a
   **Java**-produced record, routes it by URN (`from lang=java`), takes `attempts` from the
   authoritative `bq-attempts` header, and commits the offset only after the handler succeeds
