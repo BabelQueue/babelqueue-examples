@@ -21,6 +21,8 @@
 # `system` and the transports' traceparent wiring exist only from the R1-otel releases (Go v1.19.0 / otel v0.4.0,
 # PyPI 1.25.0, npm core 1.14.0, Maven core 1.15.0, NuGet Core 1.14.0 and their transports), which the pins
 # now target (currently PyPI 1.28.0, Go core v1.23.0, npm core 1.16.0, Maven core 1.17.0 and the X-29/X-30 transports). scripts/otel-verify.sh with BQ_SDK_ROOT still runs the same check against in-repo SDK sources.
+# The Rust consumers add `redis-php-rust`, `rabbitmq-python-rust` and `kafka-java-rust`: standalone jobs outside the 7-broker
+# record (and outside the matrices) that the publish job requires to succeed.
 name: nightly-interop
 
 on:
@@ -194,6 +196,116 @@ jobs:
           producer: python
           consumer: node
           job-status: ${{ job.status }}
+
+  # X-29 follow-up (Rust SDK): Python -> Rust over RabbitMQ (broker-bindings section 2). Like
+  # redis-php-rust it has no cell in interop-results.json (scripts/interop-merge.sh is unchanged, and a
+  # second `rabbitmq` record would collide with result-rabbitmq); the publish job fails the run when it
+  # fails. TEMPORARY: babelqueue 0.3 and babelqueue-rabbitmq 0.1 are not on crates.io yet, so the job
+  # clones babelqueue-rust (branch plan/x29-followup) next to the workspace, where the consumer's path
+  # dependencies point; the release step moves the consumer to the crates.io versions and drops the clone.
+  rabbitmq-python-rust:
+    name: rabbitmq (python -> rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install stable Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Clone babelqueue-rust (temporary path dependency)
+        run: git clone --depth 1 --branch plan/x29-followup https://github.com/BabelQueue/babelqueue-rust.git "$GITHUB_WORKSPACE/../babelqueue-rust"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rabbitmq-orders/consumer-rust/target
+          key: cargo-rabbitmq-python-rust-${{ hashFiles('rabbitmq-orders/consumer-rust/Cargo.lock') }}
+          restore-keys: cargo-rabbitmq-python-rust-
+      - name: Start RabbitMQ
+        working-directory: rabbitmq-orders
+        run: docker compose up -d --wait --wait-timeout 180
+      - name: Producer (Python)
+        working-directory: rabbitmq-orders/producer-python
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+          .venv/bin/python produce.py
+      - name: Consumer (Rust)
+        working-directory: rabbitmq-orders/consumer-rust
+        env:
+          BROKER_URL: amqp://guest:guest@localhost:5672/%2f
+        run: |
+          cargo run --release --locked 2>&1 | tee "$RUNNER_TEMP/consumer.log"
+          grep -q "handled 4 message" "$RUNNER_TEMP/consumer.log"
+          test "$(grep -c 'from lang=python' "$RUNNER_TEMP/consumer.log")" -eq 4
+      - name: Queue drained and acked
+        working-directory: rabbitmq-orders
+        run: |
+          docker compose exec -T rabbitmq rabbitmqctl list_queues name messages messages_unacknowledged | grep -P '^orders\t0\t0$'
+      - name: Broker logs
+        if: failure()
+        working-directory: rabbitmq-orders
+        run: docker compose logs --tail=100
+
+  # X-29 follow-up (Rust SDK): Java -> Rust over Kafka (broker-bindings section 6, Redpanda). Same shape
+  # and the same TEMPORARY path dependency as rabbitmq-python-rust; librdkafka is built from the sources
+  # bundled in rdkafka-sys (needs the runner's C/C++ compilers and make).
+  kafka-java-rust:
+    name: kafka (java -> rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-kafka-java-rust-${{ github.run_id }}
+          restore-keys: m2-kafka-java-rust-
+      - name: Install stable Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Clone babelqueue-rust (temporary path dependency)
+        run: git clone --depth 1 --branch plan/x29-followup https://github.com/BabelQueue/babelqueue-rust.git "$GITHUB_WORKSPACE/../babelqueue-rust"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            kafka-orders/consumer-rust/target
+          key: cargo-kafka-java-rust-${{ hashFiles('kafka-orders/consumer-rust/Cargo.lock') }}
+          restore-keys: cargo-kafka-java-rust-
+      - name: Start Redpanda and create the topic
+        working-directory: kafka-orders
+        run: |
+          docker compose up -d --wait --wait-timeout 180
+          docker compose exec -T redpanda rpk topic create orders
+      - name: Producer (Java)
+        run: |
+          mvn -q -B -f kafka-orders/producer-java/pom.xml compile
+          mvn -q -B -f kafka-orders/producer-java/pom.xml exec:java
+      - name: Consumer (Rust)
+        working-directory: kafka-orders/consumer-rust
+        env:
+          KAFKA_BROKERS: localhost:9092
+          CONSUME_SECONDS: "30"
+        run: |
+          cargo run --release --locked 2>&1 | tee "$RUNNER_TEMP/consumer.log"
+          test "$(grep -c '^\[rust\] orders:' "$RUNNER_TEMP/consumer.log")" -eq 4
+          test "$(grep -c 'from lang=java' "$RUNNER_TEMP/consumer.log")" -eq 4
+      - name: Offsets committed (no lag)
+        working-directory: kafka-orders
+        run: |
+          docker compose exec -T redpanda rpk group describe orders-workers | grep -E '^TOTAL-LAG +0$'
+      - name: Broker logs
+        if: failure()
+        working-directory: kafka-orders
+        run: docker compose logs --tail=100
 
   sqs:
     name: sqs (python -> go, LocalStack)
@@ -659,7 +771,7 @@ jobs:
   publish:
     name: merge results and publish to the nightly release
     runs-on: ubuntu-latest
-    needs: [redis, redis-php-rust, rabbitmq, sqs, pulsar, kafka, artemis, azureservicebus, r1-scenarios, otel]
+    needs: [redis, redis-php-rust, rabbitmq, rabbitmq-python-rust, sqs, pulsar, kafka, kafka-java-rust, artemis, azureservicebus, r1-scenarios, otel]
     if: ${{ !cancelled() }}
     timeout-minutes: 10
     permissions:
@@ -719,3 +831,17 @@ jobs:
             echo "redis-php-rust finished with: $PHP_RUST_RESULT" >&2
             exit 1
           fi
+      - name: Fail unless the Rust RabbitMQ and Kafka interop pass
+        if: ${{ always() }}
+        env:
+          RABBITMQ_RUST_RESULT: ${{ needs.rabbitmq-python-rust.result }}
+          KAFKA_RUST_RESULT: ${{ needs.kafka-java-rust.result }}
+        run: |
+          status=0
+          for pair in "rabbitmq-python-rust:$RABBITMQ_RUST_RESULT" "kafka-java-rust:$KAFKA_RUST_RESULT"; do
+            if [ "${pair#*:}" != "success" ]; then
+              echo "${pair%%:*} finished with: ${pair#*:}" >&2
+              status=1
+            fi
+          done
+          exit "$status"
