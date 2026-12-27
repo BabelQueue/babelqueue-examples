@@ -6,7 +6,7 @@
     "require": {
         "php": "^8.2",
         "babelqueue/php-sdk": "^1.0",
-        "predis/predis": "^2.2"
+        "predis/predis": "^3.8.2"
     },
     "config": {
         "sort-packages": true
