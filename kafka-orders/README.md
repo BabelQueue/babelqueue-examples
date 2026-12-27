@@ -46,8 +46,8 @@ cd consumer-go && go run .
 # …or PHP over ext-rdkafka, process-then-commit   (needs babelqueue/php-sdk ^1.6 + the ext-rdkafka extension)
 cd consumer-php && composer install && php consume.php
 
-# …or Rust over rdkafka, process-then-commit   (needs Rust 1.88+, a C/C++ compiler + make, and a
-# babelqueue-rust checkout, see below; KAFKA_BROKERS is required, there is no default)
+# …or Rust over rdkafka, process-then-commit   (needs Rust 1.88+, a C/C++ compiler + make;
+# KAFKA_BROKERS is required, there is no default)
 cd consumer-rust && KAFKA_BROKERS=localhost:9092 cargo run --release
 ```
 
@@ -90,10 +90,8 @@ A second run of the same group handles `0` records and `rpk group describe order
 `TOTAL-LAG 0`: the offsets were committed. (Run `producer-php` instead and the same consumer
 prints `from lang=php`; only `meta.lang` differs.)
 
-**Temporary dependency.** `babelqueue-kafka` 0.1 and `babelqueue` 0.3 are not on crates.io yet, so
-`consumer-rust/Cargo.toml` points at a sibling checkout (`../../../babelqueue-rust`, branch
-`plan/x29-followup`). The release step replaces those path dependencies with the crates.io
-versions. The nightly interop workflow runs this pair as the `kafka (java -> rust)` job.
+`consumer-rust` uses the published `babelqueue` 0.3 and `babelqueue-kafka` 0.1 crates from crates.io
+(`Cargo.toml`). The nightly interop workflow runs this pair as the `kafka (java -> rust)` job.
 
 ## What this proves
 

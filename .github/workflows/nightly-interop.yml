@@ -20,7 +20,7 @@
 # interop-results.json. The probes install the SDK releases pinned in otel-interop/'s manifests. The span shape,
 # `system` and the transports' traceparent wiring exist only from the R1-otel releases (Go v1.19.0 / otel v0.4.0,
 # PyPI 1.25.0, npm core 1.14.0, Maven core 1.15.0, NuGet Core 1.14.0 and their transports), which the pins
-# now target (currently PyPI 1.28.0, Go core v1.23.0, npm core 1.16.0, Maven core 1.17.0 and the X-29/X-30 transports). scripts/otel-verify.sh with BQ_SDK_ROOT still runs the same check against in-repo SDK sources.
+# now target (currently PyPI 1.28.0, Go core v1.23.0, npm core 1.17.0, Maven core 1.17.0 and the X-29/X-30 transports). scripts/otel-verify.sh with BQ_SDK_ROOT still runs the same check against in-repo SDK sources.
 # The Rust consumers add `redis-php-rust`, `rabbitmq-python-rust` and `kafka-java-rust`: standalone jobs outside the 7-broker
 # record (and outside the matrices) that the publish job requires to succeed.
 name: nightly-interop
@@ -97,7 +97,7 @@ jobs:
   # RedisTransport::LARAVEL_KEY_PREFIX, which is the layout babelqueue-rust reads by default. It has no
   # cell in interop-results.json (scripts/interop-merge.sh is unchanged, and a second `redis` record
   # would collide with result-redis); the publish job fails the run when it fails. The Rust consumer
-  # uses the babelqueue / babelqueue-redis 0.2 crates from crates.io (redis-orders/consumer-rust/Cargo.toml).
+  # uses the babelqueue / babelqueue-redis 0.3 crates from crates.io (redis-orders/consumer-rust/Cargo.toml).
   redis-php-rust:
     name: redis (php laravel layout -> rust)
     runs-on: ubuntu-latest
@@ -200,9 +200,7 @@ jobs:
   # X-29 follow-up (Rust SDK): Python -> Rust over RabbitMQ (broker-bindings section 2). Like
   # redis-php-rust it has no cell in interop-results.json (scripts/interop-merge.sh is unchanged, and a
   # second `rabbitmq` record would collide with result-rabbitmq); the publish job fails the run when it
-  # fails. TEMPORARY: babelqueue 0.3 and babelqueue-rabbitmq 0.1 are not on crates.io yet, so the job
-  # clones babelqueue-rust (branch plan/x29-followup) next to the workspace, where the consumer's path
-  # dependencies point; the release step moves the consumer to the crates.io versions and drops the clone.
+  # fails. The consumer uses the babelqueue 0.3 / babelqueue-rabbitmq 0.1 crates from crates.io.
   rabbitmq-python-rust:
     name: rabbitmq (python -> rust)
     runs-on: ubuntu-latest
@@ -214,8 +212,6 @@ jobs:
           python-version: "3.12"
       - name: Install stable Rust toolchain
         run: rustup toolchain install stable --profile minimal && rustup default stable
-      - name: Clone babelqueue-rust (temporary path dependency)
-        run: git clone --depth 1 --branch plan/x29-followup https://github.com/BabelQueue/babelqueue-rust.git "$GITHUB_WORKSPACE/../babelqueue-rust"
       - uses: actions/cache@v4
         with:
           path: |
@@ -251,7 +247,7 @@ jobs:
         run: docker compose logs --tail=100
 
   # X-29 follow-up (Rust SDK): Java -> Rust over Kafka (broker-bindings section 6, Redpanda). Same shape
-  # and the same TEMPORARY path dependency as rabbitmq-python-rust; librdkafka is built from the sources
+  # as rabbitmq-python-rust, on the babelqueue 0.3 / babelqueue-kafka 0.1 crates; librdkafka is built from the sources
   # bundled in rdkafka-sys (needs the runner's C/C++ compilers and make).
   kafka-java-rust:
     name: kafka (java -> rust)
@@ -270,8 +266,6 @@ jobs:
           restore-keys: m2-kafka-java-rust-
       - name: Install stable Rust toolchain
         run: rustup toolchain install stable --profile minimal && rustup default stable
-      - name: Clone babelqueue-rust (temporary path dependency)
-        run: git clone --depth 1 --branch plan/x29-followup https://github.com/BabelQueue/babelqueue-rust.git "$GITHUB_WORKSPACE/../babelqueue-rust"
       - uses: actions/cache@v4
         with:
           path: |

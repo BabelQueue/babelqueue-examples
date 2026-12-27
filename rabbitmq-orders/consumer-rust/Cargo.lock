@@ -170,6 +170,8 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 [[package]]
 name = "babelqueue"
 version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e86fd5da897126cdd7edcd05ab45d76dba2b536b2f00d698468990ef96e98079"
 dependencies = [
  "getrandom 0.3.4",
  "serde",
@@ -179,6 +181,8 @@ dependencies = [
 [[package]]
 name = "babelqueue-rabbitmq"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d1d1a6e11351b00b2bae8332a20b0d6b93f7f779896ba73a63f9197d4f7d2894"
 dependencies = [
  "babelqueue",
  "lapin",

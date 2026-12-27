@@ -42,7 +42,7 @@ cd consumer-node
 npm install
 node consume.mjs
 
-# …or Rust   (needs Rust 1.88+ and a babelqueue-rust checkout, see below)
+# …or Rust   (needs Rust 1.88+)
 cd consumer-rust
 cargo run --release
 ```
@@ -82,10 +82,8 @@ Python and Node clients read it as the default vhost `/`. The Rust consumer ther
 `amqp://guest:guest@localhost:5672/%2f`; set the same `BROKER_URL` for the producer and all
 three languages agree.
 
-**Temporary dependency.** `babelqueue-rabbitmq` 0.1 and `babelqueue` 0.3 are not on crates.io yet, so
-`consumer-rust/Cargo.toml` points at a sibling checkout (`../../../babelqueue-rust`, branch
-`plan/x29-followup`). The release step replaces those path dependencies with the crates.io
-versions. The nightly interop workflow runs this pair as the `rabbitmq (python -> rust)` job.
+`consumer-rust` uses the published `babelqueue` 0.3 and `babelqueue-rabbitmq` 0.1 crates from crates.io
+(`Cargo.toml`). The nightly interop workflow runs this pair as the `rabbitmq (python -> rust)` job.
 
 ## What this proves
 
