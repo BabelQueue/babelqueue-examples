@@ -1,27 +1,49 @@
-# Redis orders — Python *or* PHP produces, Go *or* Java consumes
+# Redis orders — Python or PHP produces, Go, Java or Rust consumes
 
-A producer publishes canonical BabelQueue envelopes to a Redis queue; a **Go** or
-**Java** service reads the *same* queue and routes by URN. Same wire envelope,
-different languages, one broker — no PHP `serialize()`, no language-specific
-format. The producer can be **Python** or **PHP** (or any SDK) — the consumer
-doesn't know or care which one wrote the message; it only sees the canonical
-envelope and `meta.lang`.
+A producer publishes canonical BabelQueue envelopes to a Redis queue; a service in another language
+reads the *same* queue and routes by URN. Same wire envelope, different languages, one broker — no
+PHP `serialize()`, no language-specific format. The consumer doesn't know or care which SDK wrote
+the message; it only sees the canonical envelope and `meta.lang`.
 
-Every SDK uses the identical reliable-queue pattern (`RPUSH` to produce, `BLMOVE`
-to a `:processing` list to reserve, `LREM` to ack), so they interoperate on the
-plain `orders` Redis list.
+## Which pair uses which key layout
 
-## Run it
+[broker-bindings.md §1.1](https://babelqueue.com/docs/spec/1.x/broker-bindings/) has two Redis
+layouts, and a producer and a consumer have to use the same one (a consumer on the other layout just
+sees an empty queue):
+
+- **Plain list** (`orders`, reserved into `orders:processing`). Still the default of the PHP core, Python,
+  Go and Java transports used here.
+- **Laravel / zset layout** (`queues:orders`, a `queues:orders:notify` wake-up list, and `:delayed` /
+  `:reserved` sorted sets). The canonical layout, and what a Laravel `babelqueue-redis` connection
+  writes. Rust reads it by default; Go has to opt in (`REDIS_LAYOUT=laravel`).
+
+| Producer | Layout | Consumers |
+| :--- | :--- | :--- |
+| `producer-python` | plain list | `consumer-go`, `consumer-java` |
+| `producer-php` | plain list | `consumer-go` (`produce.php`), `consumer-java` |
+| `producer-php-laravel` | Laravel / zset | `consumer-go` with `REDIS_LAYOUT=laravel`, `consumer-rust` |
+
+## Start Redis
 
 ```bash
-# 1) start Redis
-docker compose up -d            # or: docker run -d -p 6379:6379 redis:7
+docker compose up -d --wait     # or: docker run -d -p 6379:6379 redis:7
 ```
 
-Then run **one** producer:
+If 6379 is taken, export the variables instead, in the shell you run everything else from:
 
 ```bash
-# 2a) producer — Python
+export REDIS_PORT=16379                          # every `docker compose` command below needs it
+docker compose up -d --wait
+export BROKER_URL=redis://localhost:16379/0      # for the programs you run on the host
+export REDIS_URL=redis://localhost:16379/0       # the Java consumer reads this one
+```
+
+## Plain list: Python or PHP → Go or Java
+
+Run **one** producer:
+
+```bash
+# producer — Python
 cd producer-python
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
@@ -30,7 +52,7 @@ cd ..
 ```
 
 ```bash
-# 2b) producer — PHP   (needs babelqueue/php-sdk ^1.0, which ships RedisTransport)
+# producer — PHP (babelqueue/php-sdk ^1.0, which ships RedisTransport)
 cd producer-php
 composer install
 php produce.php
@@ -40,9 +62,10 @@ cd ..
 Then run **one** consumer:
 
 ```bash
-# 3a) consumer — Go
+# consumer — Go (needs Go 1.26+)
 cd consumer-go
 go run .
+cd ..
 ```
 
 Expected consumer output — a Go program reading messages it never produced. Note
@@ -52,17 +75,15 @@ Expected consumer output — a Go program reading messages it never produced. No
 ```
 [go] order created  id=1042 amount=99.9 USD  trace=…  (produced by "php")
 [go] order created  id=1043 amount=12.5 EUR  trace=…  (produced by "php")
-[go] item indexed   sku=WIDGET-1 title="Café Widget ☕"  (produced by "php")
+[go] item indexed   sku=WIDGET-1 title="Café Widget ☕"  trace=…  (produced by "php")
 [go] processed 3 message(s) — same envelope, different language.
 ```
 
 ```bash
-# 3b) consumer — Java   (needs babelqueue-redis 1.0.0 — once it lands on Maven
-#     Central this resolves automatically; before then, build it into ~/.m2 with
-#     `mvn -f ../../../babelqueue-java/pom.xml install -DskipTests -Djacoco.skip=true` then
-#     `mvn -f ../../../babelqueue-java-redis/pom.xml install -DskipTests -Djacoco.skip=true`)
+# consumer — Java (JDK 17+ and Maven; babelqueue-redis resolves from Maven Central)
 cd consumer-java
 mvn -q compile exec:java          # REDIS_URL env-configurable (default redis://localhost:6379/0)
+cd ..
 ```
 
 ## Proven: PHP produces → Java consumes (live, over a real Redis)
@@ -87,29 +108,59 @@ After the run both `orders` and `orders:processing` are empty (`LLEN` = 0): ever
 message was reserved and acked. The Redis list element **is** the raw canonical
 envelope — no wrapping, no PHP `serialize()`.
 
-## PHP (Laravel layout) produces → Rust consumes
+## Laravel layout: PHP → Go
 
-The pair above shares the plain `orders` list. A **Laravel** `babelqueue-redis` connection — and
-the zset layout every SDK's Redis transport defaults to (broker-bindings.md §1.1) — uses a
-different structure: the ready list `queues:orders` plus a wake-up token on `queues:orders:notify`
-(`:delayed` / `:reserved` for delayed and in-flight messages). The **Rust** SDK
-([`babelqueue-rust`](https://github.com/BabelQueue/babelqueue-rust), `babelqueue-redis`) reads that
-layout by default, so this pair uses it end to end:
+`producer-php-laravel` uses php-sdk's `RedisTransport::LARAVEL_KEY_PREFIX`, so it writes exactly the
+keys a Laravel `babelqueue-redis` connection writes. With only Docker installed:
 
 ```bash
-# 1) start Redis (REDIS_PORT=16379 docker compose up -d, if 6379 is taken; then export
-#    BROKER_URL=redis://localhost:16379/0 for the two programs below)
-docker compose up -d
+docker compose run --rm producer-laravel   # composer install + php produce.php
+docker compose run --rm consumer-go        # go run . with REDIS_LAYOUT=laravel
+```
 
-# 2) producer — PHP, writing the Laravel layout (RedisTransport::LARAVEL_KEY_PREFIX)
+Or with PHP 8.3+, Composer and Go 1.26+ on the host:
+
+```bash
+cd producer-php-laravel
+composer install
+php produce.php
+cd ..
+cd consumer-go
+REDIS_LAYOUT=laravel go run .
+cd ..
+```
+
+Expected consumer output, with the same `trace_id` values the producer printed:
+
+```
+[go] order created  id=1042 amount=99.9 USD  trace=…  (produced by "php")
+[go] order created  id=1043 amount=12.5 EUR  trace=…  (produced by "php")
+[go] item indexed   sku=WIDGET-1 title="Café Widget ☕"  trace=…  (produced by "php")
+[go] processed 3 message(s) — same envelope, different language.
+```
+
+**Reading a real Laravel app's queue:** a stock Laravel app puts its own Redis key prefix
+(`database.redis.options.prefix`, e.g. `laravel-database-`) in front of every key. Give the
+consumer the full prefix, queue prefix included:
+`REDIS_LAYOUT=laravel REDIS_KEY_PREFIX=laravel-database-queues: go run .`
+Point it only at a queue that carries BabelQueue messages, not at one shared with ordinary Laravel jobs.
+
+## Laravel layout: PHP → Rust
+
+The **Rust** SDK ([`babelqueue-rust`](https://github.com/BabelQueue/babelqueue-rust),
+`babelqueue-redis`) reads the Laravel layout by default:
+
+```bash
+# 1) producer — PHP, writing the Laravel layout
 cd producer-php-laravel
 composer install
 php produce.php
 cd ..
 
-# 3) consumer — Rust (needs Rust 1.88+)
+# 2) consumer — Rust (needs Rust 1.88+)
 cd consumer-rust
 cargo run --release
+cd ..
 ```
 
 Expected consumer output — a Rust program reading messages a PHP SDK wrote, with the producer's
@@ -141,9 +192,9 @@ as the `redis (php laravel layout -> rust)` job.
 The queue carries the canonical envelope, so any SDK can be on either side:
 
 - **PHP producer:** `EnvelopeCodec::fromJob(...)` + `RedisTransport::publish(...)`
-  (framework-less core), or Laravel/Symfony on a `babelqueue-*` connection.
+  (framework-less core), or Laravel on a `babelqueue-redis` connection (Laravel layout, see above).
 - **Go producer:** `babelqueue.Make(...)` + `transport.Publish(...)`, or build the
-  same `App` and call `app.Publish(...)`.
+  same `App` and call `app.Publish(...)` (`bqredis.WithLaravelLayout("")` for the Laravel layout).
 - **Python consumer:** `@app.handler("urn:...")` + `app.run()`.
 - **Rust consumer:** `App::new(RedisTransport::connect(url).await?)` + `app.handle("urn:...", handler)` + `app.run(shutdown)`, as in `consumer-rust/` above.
 - **Java consumer:** `RedisConsumer.builder(redis, "orders").handler("urn:...", h).poll()`

@@ -4,3 +4,40 @@ services:
     ports:
       # REDIS_PORT moves the host port when 6379 is taken (the examples then need BROKER_URL).
       - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  # The Laravel layout -> Go pair, run entirely in containers (no local PHP or Go needed). Both
+  # services sit behind a profile, so a plain `docker compose up -d` still starts Redis only.
+  producer-laravel:
+    profiles: ["laravel-go"]
+    image: composer:2
+    working_dir: /app
+    volumes:
+      # Only the two source files: a local vendor/ or composer.lock never enters the container,
+      # and nothing is written back to the host.
+      - ./producer-php-laravel/composer.json:/app/composer.json:ro
+      - ./producer-php-laravel/produce.php:/app/produce.php:ro
+    environment:
+      BROKER_URL: redis://redis:6379/0
+    command: sh -c "composer install --no-interaction --no-progress && php produce.php"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  consumer-go:
+    profiles: ["laravel-go"]
+    image: golang:1.26
+    working_dir: /src
+    volumes:
+      - ./consumer-go:/src:ro
+    environment:
+      BROKER_URL: redis://redis:6379/0
+      REDIS_LAYOUT: laravel
+    command: go run .
+    depends_on:
+      redis:
+        condition: service_healthy
