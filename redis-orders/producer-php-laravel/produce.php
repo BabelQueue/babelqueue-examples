@@ -11,8 +11,9 @@
  * Unlike ../producer-php (a plain `RPUSH orders` list), this one passes
  * RedisTransport::LARAVEL_KEY_PREFIX: each message goes to the ready list `queues:orders` plus a
  * wake-up token on `queues:orders:notify` in one atomic script — Laravel's own `RedisQueue::pushRaw()`
- * — which is the zset layout of broker-bindings.md section 1.1 (the default of every SDK's Redis
- * transport since ADR-0033). The envelope itself is byte-for-byte the same in both layouts.
+ * — which is the zset layout of broker-bindings.md section 1.1 (canonical; the plain list stays the
+ * default of the SDK transports that have it, so a consumer has to opt in; Rust reads this one by
+ * default). The envelope itself is byte-for-byte the same in both layouts.
  */
 
 declare(strict_types=1);
@@ -76,7 +77,7 @@ foreach ($messages as $message) {
 }
 
 printf(
-    "[php] %d message(s) on the Laravel-layout list '%s' (+ '%s') — now run the Rust consumer.\n",
+    "[php] %d message(s) on the Laravel-layout list '%s' (+ '%s') — now run the Go (REDIS_LAYOUT=laravel) or Rust consumer.\n",
     count($messages),
     $keys['ready'],
     $keys['notify'],
